@@ -52,8 +52,10 @@ results = abcsmc_forward(
     niter=100,
     q=75, # use percentile instead of quartile
     max_sims=1e+7,
-    amortized=True,
-    ckpt_path=str(Path(__file__).resolve().parent / "models" / "best-model-pretrained-v2.ckpt")
+    amortized=False,
+    init_size=20000,
+    always_train=False,
+    ckpt_path=None
 )
 
 # unpack results tuple
@@ -102,7 +104,7 @@ for j in range(obs_summaries_np.shape[1]):
 
 pd.DataFrame(metrics_data).to_csv("nn_round_metrics.csv", index=False)
 
-# Export particles and weights
+# export round outcomes as csv
 pd.DataFrame({
     "round": np.repeat(np.arange(1, n_valid + 1), n_part),
     "particle_idx": np.tile(np.arange(n_part), n_valid),
