@@ -12,12 +12,13 @@ from pathlib import Path
 This file is for experimenting the ABC-SMC algorithm with canonical summary statistics
 """
 
+OBS_DATA_PATH = Path(__file__).resolve().parent / 'obs_data.npy'
+
 # simulate an Ornstein-Uhlenbeck process to generate observed data
-#obs = ou_exact(h=0.01, T=10.0, mu=0.1, sigma=0.2, tau=0.5, x0=0.0, n_paths=1)[0].flatten()
+#obs = ou_exact(h=0.01, T=10.0, mu=2.5, sigma=0.5, tau=1.5, x0=0.0, n_paths=1)[0].flatten()
 #np.save(OBS_DATA_PATH, obs)
 
 # load saved obs data
-OBS_DATA_PATH = Path(__file__).resolve().parent / 'obs_data.npy'
 obs = np.load(OBS_DATA_PATH)
 
 def simulate_ou(particle):
@@ -34,7 +35,7 @@ def simulate_ou(particle):
     return trajectory.flatten()
 
 # sample 1000 particles from prior to fit summary statistic
-prior_bounds = np.array([[0.0, 0.2], [0.1, 0.3], [0.4, 0.6]])
+prior_bounds = np.array([[0.01, 5], [0.01, 1], [0.01, 5]])
 n_samples = 1000
 
 # prior_bounds shape: (3, 2) where row 0 is mu, row 1 is sigma, row 2 is tau

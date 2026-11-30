@@ -34,7 +34,7 @@ def simulate_ou(particle):
     return trajectory.flatten()
 
 # sample 1000 particles from prior to fit summary statistic
-prior_bounds = np.array([[0.0, 0.2], [0.1, 0.3], [0.4, 0.6]])
+prior_bounds = np.array([[0.01, 5], [0.01, 1], [0.01, 5]])
 n_samples = 1000
 
 # prior_bounds shape: (3, 2) where row 0 is mu, row 1 is sigma, row 2 is tau

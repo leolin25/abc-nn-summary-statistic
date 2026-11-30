@@ -22,6 +22,7 @@ from datacondabc.simulators.exactsim import ou_exact
 import matplotlib.pyplot as plt
 from scipy.stats import gaussian_kde
 import pandas as pd
+import time
 
 def simulate_ou(particle):
     mu, sigma, tau = particle
@@ -37,13 +38,15 @@ def simulate_ou(particle):
     return trajectory.flatten()
 
 # prior
-prior_bounds = np.array([[0.0, 0.2], [0.1, 0.3], [0.4, 0.6]])
+prior_bounds = np.array([[0.01, 5], [0.01, 1], [0.01, 5]])
 
 # load saved obs data
 project_root = Path(__file__).resolve().parents[5]
 obs_1d = np.load(project_root / 'obs_data.npy')
 obs = obs_1d.reshape(1, 1, -1)
 
+# record time
+t_start = time.perf_counter()
 results = abcsmc_forward(
     obs=obs,
     prior_bounds=prior_bounds,
@@ -57,6 +60,7 @@ results = abcsmc_forward(
     always_train=False,
     ckpt_path=None
 )
+total_runtime_sec = time.perf_counter() - t_start
 
 # unpack results tuple
 (
@@ -98,6 +102,7 @@ metrics_data = {
     "acceptance_rate": np.asarray(acc_rates)[:n_valid],
     "abc_threshold": np.asarray(thresholds)[:n_valid],
     "cum_total_sims": np.asarray(cum_sims)[:n_valid],
+    "total_run_time": total_runtime_sec
 }
 for j in range(obs_summaries_np.shape[1]):
     metrics_data[f"obs_summary_{j}"] = obs_summaries_np[:, j]

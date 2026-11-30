@@ -2,6 +2,7 @@ import numpy as np
 import math
 import numba as nb
 
+@nb.njit
 def random_choice(w: np.ndarray):
     """
     Random choice of an index based on the weights.
