@@ -3,9 +3,10 @@ import matplotlib.pyplot as plt
 from matplotlib.ticker import FuncFormatter
 import numpy as np
 import pandas as pd
+from scipy.stats import gaussian_kde
 
 # change run date between experiment folders
-RUN_DATE = "27-11-26"
+RUN_DATE = "29-11-26"
 BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = BASE_DIR / RUN_DATE
 
@@ -29,26 +30,14 @@ def load_abc_results(data_dir: Path) -> tuple[dict, pd.DataFrame, pd.DataFrame]:
     """
     Import data from csv files
     """
-    if not data_dir.exists():
-        available = (
-            sorted(p.name for p in data_dir.parent.iterdir() if p.is_dir())
-            if data_dir.parent.exists()
-            else []
-        )
-        raise FileNotFoundError(
-            f"Folder not found: {data_dir}\nAvailable folders: {available}"
-        )
-
     results = {}
     metrics_list = []
     particles_list = []
 
+    # find all the round metric files
     for metrics_path in sorted(data_dir.glob("*_round_metrics.csv")):
         method = metrics_path.name.removesuffix("_round_metrics.csv")
         particles_path = data_dir / f"{method}_particles_weights.csv"
-
-        if not particles_path.exists():
-            raise FileNotFoundError(f"Missing matching particles file: {particles_path}")
 
         df_metrics = pd.read_csv(metrics_path)
         df_particles = pd.read_csv(particles_path)
@@ -57,9 +46,6 @@ def load_abc_results(data_dir: Path) -> tuple[dict, pd.DataFrame, pd.DataFrame]:
         metrics_list.append(df_metrics.assign(method=method))
         particles_list.append(df_particles.assign(method=method))
 
-    if not results:
-        raise FileNotFoundError(f"No '*_round_metrics.csv' files found in {data_dir}")
-
     return (
         results,
         pd.concat(metrics_list, ignore_index=True),
@@ -67,17 +53,16 @@ def load_abc_results(data_dir: Path) -> tuple[dict, pd.DataFrame, pd.DataFrame]:
     )
 
 
-def weighted_quantiles(
-    values: np.ndarray, quantiles: list[float], weights: np.ndarray
-) -> np.ndarray:
-    """Compute exact weighted quantiles for importance-weighted SMC particles."""
+def weighted_quantiles(values: np.ndarray, quantiles: list[float], weights: np.ndarray) -> np.ndarray:
+    """
+    Compute exact weighted quantiles for importance-weighted SMC particles
+    """
     sorter = np.argsort(values)
     v = values[sorter]
     w = weights[sorter]
     w = w / np.sum(w)
     cdf = np.cumsum(w) - 0.5 * w
     return np.interp(quantiles, cdf, v)
-
 
 def compute_ci_trajectories(results: dict, param_names: list[str]) -> dict:
     """
@@ -120,14 +105,10 @@ def _sci_formatter(x: float, _) -> str:
     return f"{x:.1e}".replace(".0e", "e")
 
 
-def plot(
-    ci_data: dict,
-    true_params: dict,
-    budget_rows: list[float],
-    ylims: dict | None = None,
-    save_path: Path | None = None,
-):
-    """Plot 90% credible intervals and medians across multiple computational budgets."""
+def plot(ci_data: dict, true_params: dict, budget_rows: list[float], save_path: Path | None = None,):
+    """
+    Plot 90% credible intervals and medians across multiple computational budgets
+    """
     param_keys = list(true_params.keys())
     n_rows = len(budget_rows)
     n_cols = len(param_keys)
@@ -135,7 +116,7 @@ def plot(
     fig, axes = plt.subplots(
         n_rows,
         n_cols,
-        figsize=(4.2 * n_cols, 2.7 * n_rows),
+        figsize=(4 * n_cols, 3 * n_rows),
         sharey="col",
     )
     axes = np.atleast_2d(axes)
@@ -147,28 +128,27 @@ def plot(
     for c, param in enumerate(param_keys):
         true_val, latex_label = true_params[param]
 
-        # Determine consistent y-limits per column (clipping wide Round 1 intervals)
-        if ylims and ylims.get(param) is not None:
-            col_ymin, col_ymax = ylims[param]
-        else:
-            all_lows = [
-                ci_data[m][param]["q05"][1:] if len(ci_data[m][param]["q05"]) > 1 else ci_data[m][param]["q05"]
-                for m in ordered_methods
-            ]
-            all_highs = [
-                ci_data[m][param]["q95"][1:] if len(ci_data[m][param]["q95"]) > 1 else ci_data[m][param]["q95"]
-                for m in ordered_methods
-            ]
-            ymin = min(np.min(np.concatenate(all_lows)), true_val)
-            ymax = max(np.max(np.concatenate(all_highs)), true_val)
-            pad = 0.12 * (ymax - ymin)
-            col_ymin, col_ymax = ymin - pad, ymax + pad
+        all_lows = [
+            ci_data[m][param]["q05"][1:] if len(ci_data[m][param]["q05"]) > 1 else ci_data[m][param]["q05"]
+            for m in ordered_methods
+        ]
+        all_highs = [
+            ci_data[m][param]["q95"][1:] if len(ci_data[m][param]["q95"]) > 1 else ci_data[m][param]["q95"]
+            for m in ordered_methods
+        ]
+        ymin = min(np.min(np.concatenate(all_lows)), true_val)
+        ymax = max(np.max(np.concatenate(all_highs)), true_val)
 
+        # add padding 
+        pad = 0.1 * (ymax - ymin)
+        col_ymin, col_ymax = ymin - pad, ymax + pad
+
+        # plot each row with different max comp budgets
         for r, max_budget in enumerate(budget_rows):
             ax = axes[r, c]
 
             # true param line
-            ax.axhline(true_val, color="#32CD32", linestyle="-", linewidth=1.3, zorder=1)
+            ax.axhline(true_val, color="green", linestyle="-", linewidth=1.3, zorder=1)
 
             for method in ordered_methods:
                 style = METHOD_STYLES.get(
@@ -184,20 +164,18 @@ def plot(
                     q95,
                     color=style["color"],
                     marker=style["marker"],
-                    markersize=3.8,
+                    markersize=3,
                     linewidth=1.0,
                     label=style["label"] if (r == 0 and c == 0) else "_nolegend_",
-                    zorder=3,
                 )
                 ax.plot(
                     sims,
                     q05,
                     color=style["color"],
                     marker=style["marker"],
-                    markersize=3.8,
+                    markersize=3,
                     linewidth=1.0,
                     label="_nolegend_",
-                    zorder=3,
                 )
                 ax.plot(
                     sims,
@@ -207,7 +185,6 @@ def plot(
                     linewidth=0.85,
                     alpha=0.85,
                     label="_nolegend_",
-                    zorder=2,
                 )
 
             # set xlim and ylim and add sci formatting
@@ -218,7 +195,7 @@ def plot(
 
             # parameter symbol in top-right corner
             ax.text(
-                0.94,
+                0.95,
                 0.90,
                 latex_label,
                 transform=ax.transAxes,
@@ -244,6 +221,7 @@ def plot(
     )
     plt.subplots_adjust(wspace=0.18, hspace=0.22)
 
+    # save the plot
     if save_path is not None:
         plt.savefig(save_path, dpi=300, bbox_inches="tight")
         print(f"Saved figure to: {save_path}")
@@ -251,9 +229,189 @@ def plot(
     fig.suptitle(r"OU process ($\mu=0.1, \sigma=0.2, \tau=0.5$)")
     plt.show()
 
+def print_ci_summary(results: dict, ci_data: dict, true_params: dict) -> None:
+    """
+    print median and 90% credible intervals for each parameter and summary statistic
+    """
+    ordered_methods = [m for m in ["model", "canonical", "nn"] if m in ci_data] + [
+        m for m in ci_data if m not in {"model", "canonical", "nn"}
+    ]
+    param_keys = list(true_params.keys())
+
+    # final round summary per method
+    final_rows = []
+    for method in ordered_methods:
+        label = METHOD_STYLES.get(method, {"label": method})["label"]
+        sims = ci_data[method]["cum_sims"]
+
+        for param in param_keys:
+            true_val, _ = true_params[param]
+            q05 = ci_data[method][param]["q05"][-1]
+            q50 = ci_data[method][param]["q50"][-1]
+            q95 = ci_data[method][param]["q95"][-1]
+            final_rows.append(
+                {
+                    "Summary Stat": label,
+                    "Param": param,
+                    "True": f"{true_val}",
+                    "Total Sims": f"{sims[-1]}",
+                    "Median": f"{q50}",
+                    "90% CI": f"[{q05}, {q95}]"
+                }
+            )
+
+    print("Final Round Posterior Summary")
+    print(pd.DataFrame(final_rows).to_string(index=False))
+
+def plot_marginal_densities(results: dict, true_params: dict, mcmc_samples: pd.DataFrame):
+    """
+    Plot the marginals after ABC for each parameter
+    """
+    param_keys = list(true_params.keys())
+    n_cols = len(param_keys)
+
+    ordered_methods = [m for m in ["model", "canonical", "nn"] if m in results] + [
+        m for m in results if m not in {"model", "canonical", "nn"}
+    ]
+
+    final_samples = {}
+    for method in ordered_methods:
+        df_m = results[method]["metrics"].sort_values("round")
+        df_p = results[method]["particles"]
+        final_round = int(df_m["round"].iloc[-1])
+
+        sub = df_p[df_p["round"] == final_round]
+        wts = sub["weight"].to_numpy(dtype=float)
+        wts = wts / np.sum(wts)
+        final_samples[method] = {"df": sub, "weights": wts}
+
+    fig, axes = plt.subplots(1, n_cols, figsize=(4.2 * n_cols, 3.5))
+    axes = np.atleast_1d(axes)
+
+    for c, param in enumerate(param_keys):
+        ax = axes[c]
+        true_val, latex_label = true_params[param]
+
+        arrays = [
+            final_samples[m]["df"][param].to_numpy(dtype=float)
+            for m in ordered_methods
+        ]
+        if mcmc_samples is not None and param in mcmc_samples:
+            arrays.append(mcmc_samples[param].to_numpy(dtype=float))
+        all_vals = np.concatenate(arrays)
+        span = np.max(all_vals) - np.min(all_vals)
+
+        # padding
+        xmin = min(np.min(all_vals), true_val) - 0.1 * span
+        xmax = max(np.max(all_vals), true_val) + 0.1 * span
+        x_grid = np.linspace(xmin, xmax, 400)
+
+        ax.axvline(
+            true_val,
+            color="green",
+            linestyle="--",
+            label="True value" if c == 0 else "_nolegend_",
+        )
+
+        if mcmc_samples is not None and param in mcmc_samples:
+            mcmc_vals = mcmc_samples[param].to_numpy(dtype=float)
+            mcmc_kde = gaussian_kde(mcmc_vals)
+            mcmc_density = mcmc_kde(x_grid)
+            ax.plot(
+                x_grid,
+                mcmc_density,
+                color="orange",
+                label="Exact MCMC" if c == 0 else "_nolegend_",
+            )
+            ax.fill_between(
+                x_grid,
+                mcmc_density,
+                color="orange",
+                alpha=0.10,
+            )
+
+        for method in ordered_methods:
+            style = METHOD_STYLES.get(
+                method, {"color": "gray", "marker": "d", "label": method}
+            )
+            vals = final_samples[method]["df"][param].to_numpy(dtype=float)
+            wts = final_samples[method]["weights"]
+
+            kde = gaussian_kde(vals, weights=wts)
+            density = kde(x_grid)
+
+            ax.plot(
+                x_grid,
+                density,
+                color=style["color"],
+                label=style["label"] if c == 0 else "_nolegend_",
+            )
+            ax.fill_between(
+                x_grid,
+                density,
+                color=style["color"],
+                alpha=0.10,
+            )
+
+        ax.set_xlim(xmin, xmax)
+        ax.set_ylim(bottom=0)
+        ax.tick_params(axis="both", labelsize=8.5, direction="in", top=True, right=True)
+        ax.set_xlabel(latex_label, fontsize=10)
+        if c == 0:
+            ax.set_ylabel("Posterior density", fontsize=10)
+
+        ax.text(
+            0.95,
+            0.90,
+            latex_label,
+            transform=ax.transAxes,
+            ha="right",
+            va="top"
+        )
+
+    # add legend
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(
+        handles,
+        labels,
+        loc="upper center",
+        bbox_to_anchor=(0.5, 0.89),
+        ncol=len(labels),
+        frameon=False,
+        fontsize=8.5,
+    )
+    fig.suptitle(
+        r"Final Marginal Posteriors ($\mu=0.1, \sigma=0.2, \tau=0.5$)"
+    )
+
+    plt.show()
+
+def load_mcmc_samples(data_dir: Path, param_names: list[str]) -> pd.DataFrame:
+    for search_dir in (data_dir, data_dir.parent):
+        npy_matches = sorted(search_dir.glob("mcmc_posterior_samples.npy"))
+        if npy_matches:
+            arr = np.load(npy_matches[0])
+            return pd.DataFrame(arr[:, : len(param_names)], columns=param_names)
+
+    # no match found
+    return None
+
 if __name__ == "__main__":
     results, all_metrics, all_particles = load_abc_results(DATA_DIR)
     ci_data = compute_ci_trajectories(results, list(true_params.keys()))
+    mcmc_df = load_mcmc_samples(DATA_DIR, list(true_params.keys()))
+
+    print_ci_summary(
+        results=results,
+        ci_data=ci_data,
+        true_params=true_params
+    )
+
+    plot_marginal_densities(
+        results=results,
+        true_params=true_params,
+        mcmc_samples=mcmc_df
+    )
 
     plot(
         ci_data=ci_data,

@@ -4,7 +4,6 @@ import numba as nb
 import numpy as np
 from math import exp, sqrt, log
 from scipy.special import ive
-from torch.quantization import quantize_dynamic
 from functools import partial
 from typing import Callable
 from tqdm import tqdm
