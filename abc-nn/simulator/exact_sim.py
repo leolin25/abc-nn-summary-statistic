@@ -1,7 +1,9 @@
 from random import seed
 import numpy as np
 import matplotlib.pyplot as plt
+import numba as nb
 
+@nb.njit
 def ou_exact(h: float, T: float, mu: float, sigma: float, tau: float, x0: float, n_paths: int = 1) -> tuple[np.ndarray, np.ndarray]:
     """
     Simulates an Ornstein-Uhlenbeck process using the exact solution

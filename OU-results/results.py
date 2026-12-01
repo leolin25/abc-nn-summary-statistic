@@ -226,7 +226,7 @@ def plot(ci_data: dict, true_params: dict, budget_rows: list[float], save_path: 
         plt.savefig(save_path, dpi=300, bbox_inches="tight")
         print(f"Saved figure to: {save_path}")
 
-    fig.suptitle(r"OU process ($\mu=0.1, \sigma=0.2, \tau=0.5$)")
+    fig.suptitle(r"OU process ($\mu=2.5, \sigma=0.5, \tau=1.5$)")
     plt.show()
 
 def print_ci_summary(results: dict, ci_data: dict, true_params: dict) -> None:
@@ -285,7 +285,7 @@ def plot_marginal_densities(results: dict, true_params: dict, mcmc_samples: pd.D
         wts = wts / np.sum(wts)
         final_samples[method] = {"df": sub, "weights": wts}
 
-    fig, axes = plt.subplots(1, n_cols, figsize=(4.2 * n_cols, 3.5))
+    fig, axes = plt.subplots(1, n_cols, figsize=(4 * n_cols, 4))
     axes = np.atleast_1d(axes)
 
     for c, param in enumerate(param_keys):
@@ -381,7 +381,7 @@ def plot_marginal_densities(results: dict, true_params: dict, mcmc_samples: pd.D
         fontsize=8.5,
     )
     fig.suptitle(
-        r"Final Marginal Posteriors ($\mu=0.1, \sigma=0.2, \tau=0.5$)"
+        r"Final Marginal Posteriors ($\mu=2.5, \sigma=0.5, \tau=1.5$)"
     )
 
     plt.show()
