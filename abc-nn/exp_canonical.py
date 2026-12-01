@@ -1,3 +1,5 @@
+import time
+
 from simulator import abcsmc_forward, ou_exact
 from simulator.sum_statistics import BaseSummary, CanonicalSummary, ModelSummary, NeuralSummary
 from simulator.utilities import sample_prior
@@ -60,6 +62,7 @@ print('Fitted summary statistic medians: ', summarise.medians)
 print('Fitted summary statistic MADs: ', summarise.mads)
 
 # start the abc
+t_start = time.perf_counter()
 results = abcsmc_forward(
     obs=obs,
     prior_bounds=prior_bounds,
@@ -70,6 +73,7 @@ results = abcsmc_forward(
     q=0.75,
     max_sims=1e+7
 )
+total_runtime_sec = time.perf_counter() - t_start
 
 # Unpack 7-element results tuple
 (
@@ -92,6 +96,7 @@ metrics_data = {
     "acceptance_rate": acc_rates,
     "abc_threshold": thresholds,
     "cum_total_sims": cum_sims,
+    "total_run_time": total_runtime_sec
 }
 for j in range(obs_summaries_np.shape[1]):
     metrics_data[f"obs_summary_{j}"] = obs_summaries_np[:, j]

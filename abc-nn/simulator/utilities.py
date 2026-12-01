@@ -58,6 +58,7 @@ def gaussian_proposal(particles: np.ndarray, weights:np.ndarray, chol:np.ndarray
         if flag:
             return theta
 
+@nb.njit
 def compute_param_ratio(t: int, prior_bounds: np.ndarray, particles: np.ndarray, weights: np.ndarray, cov_det: np.ndarray, cov_inv: np.ndarray) -> float:
     """
     Compute the ratio of the prior and proosal distribtion for all particles at once
@@ -92,6 +93,7 @@ def compute_param_ratio(t: int, prior_bounds: np.ndarray, particles: np.ndarray,
             proposal_prob += kernel_weight * weights[t - 1, j]
         weights[t, i] = logprior_prob - np.log(proposal_prob)
 
+@nb.njit
 def logsumexp(x: np.ndarray) -> float:
     """
     Computes the log of the sum of exponentials of input elements.
@@ -103,6 +105,7 @@ def logsumexp(x: np.ndarray) -> float:
     c = x.max()
     return c + np.log(np.sum(np.exp(x - c)))
 
+@nb.njit
 def mvnorm_pdf(x: np.ndarray, mu: np.ndarray, cov_det: np.ndarray, cov_inv: np.ndarray):
     """Hardcoded pdf of the multivarite Gaussian.
     The determinant and the inverse of the covariance are
