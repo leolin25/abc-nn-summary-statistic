@@ -6,14 +6,14 @@ import pandas as pd
 from scipy.stats import gaussian_kde
 
 # change run date between experiment folders
-RUN_DATE = "29-11-26"
+RUN_DATE = "01-12-26"
 BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = BASE_DIR / RUN_DATE
 
 true_params = {
-    "mu": (0.1, r"$\mu$"),
-    "sigma": (0.2, r"$\sigma$"),
-    "tau": (0.5, r"$\tau$"),
+    "mu": (2.5, r"$\mu$"),
+    "sigma": (0.5, r"$\sigma$"),
+    "tau": (1.5, r"$\tau$"),
 }
 
 # total_sim xlims for each row
