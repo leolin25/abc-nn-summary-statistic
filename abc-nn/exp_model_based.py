@@ -1,5 +1,4 @@
-from time import time
-
+import time
 from simulator import abcsmc_forward, ou_exact
 from simulator.sum_statistics import BaseSummary, CanonicalSummary, ModelSummary, NeuralSummary
 from simulator.utilities import sample_prior
