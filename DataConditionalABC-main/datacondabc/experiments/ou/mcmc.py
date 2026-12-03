@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 from scipy.stats import uniform
 
-# Resolve repository paths cleanly regardless of working directory
+# get repository root and package root
 REPO_ROOT = Path(__file__).resolve().parents[4]
 PKG_ROOT = REPO_ROOT / "DataConditionalABC-main"
 if str(PKG_ROOT) not in sys.path:
@@ -12,17 +12,17 @@ if str(PKG_ROOT) not in sys.path:
 
 from datacondabc.samplers import mcmc
 
-results_dir = REPO_ROOT / "OU-results" / "21-11-26"
+results_dir = REPO_ROOT / "OU-results" / "01-12-26"
 obs = np.load(results_dir / "obs_data.npy")
 
 priors = [
-    uniform(loc=0.0, scale=0.2),
-    uniform(loc=0.1, scale=0.2),
-    uniform(loc=0.4, scale=0.2),
+    uniform(loc=0.01, scale=4.99),
+    uniform(loc=0.01, scale=0.99),
+    uniform(loc=0.01, scale=4.99),
 ]
 
 chain = mcmc(
-    theta=[0.1, 0.2, 0.5],
+    theta=[2.5, 0.5, 1.5],
     prior=priors,
     h=0.01,
     xo=obs,

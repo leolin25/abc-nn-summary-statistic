@@ -20,6 +20,6 @@ n_part = 1000
 max_iter = 100
 
 Times:
-Canonical - 15.17 hours
-Model - 14.63 hours
-PEN - 4.20 hours
+Canonical - 1 hour 33 mins
+Model - 1 hour 43 mins
+PEN - 4 hours 12 mins

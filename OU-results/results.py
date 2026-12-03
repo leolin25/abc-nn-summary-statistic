@@ -263,37 +263,51 @@ def print_ci_summary(results: dict, ci_data: dict, true_params: dict) -> None:
     print("Final Round Posterior Summary")
     print(pd.DataFrame(final_rows).to_string(index=False))
 
-def plot_marginal_densities(results: dict, true_params: dict, mcmc_samples: pd.DataFrame):
+def plot_marginal_densities(results: dict, true_params: dict, mcmc_samples: pd.DataFrame, budget_rows: list[float]):
     """
-    Plot the marginals after ABC for each parameter
+    Plot marginal posterior densities across multiple computational budgets
     """
     param_keys = list(true_params.keys())
+    n_rows = len(budget_rows)
     n_cols = len(param_keys)
 
     ordered_methods = [m for m in ["model", "canonical", "nn"] if m in results] + [
         m for m in results if m not in {"model", "canonical", "nn"}
     ]
 
-    final_samples = {}
-    for method in ordered_methods:
-        df_m = results[method]["metrics"].sort_values("round")
-        df_p = results[method]["particles"]
-        final_round = int(df_m["round"].iloc[-1])
+    # Select particles from the last round completed within each budget
+    budget_samples = {}
+    for max_budget in budget_rows:
+        budget_samples[max_budget] = {}
+        for method in ordered_methods:
+            df_m = results[method]["metrics"].sort_values("round")
+            df_p = results[method]["particles"]
 
-        sub = df_p[df_p["round"] == final_round]
-        wts = sub["weight"].to_numpy(dtype=float)
-        wts = wts / np.sum(wts)
-        final_samples[method] = {"df": sub, "weights": wts}
+            within_budget = df_m[df_m["cum_total_sims"] <= max_budget]
+            if not within_budget.empty:
+                target_round = int(within_budget["round"].iloc[-1])
+            else:
+                target_round = int(df_m["round"].iloc[0])
 
-    fig, axes = plt.subplots(1, n_cols, figsize=(4 * n_cols, 4))
-    axes = np.atleast_1d(axes)
+            sub = df_p[df_p["round"] == target_round]
+            wts = sub["weight"].to_numpy(dtype=float)
+            wts = wts / np.sum(wts)
+            budget_samples[max_budget][method] = {"df": sub, "weights": wts}
+
+    fig, axes = plt.subplots(
+        n_rows,
+        n_cols,
+        figsize=(4 * n_cols, 3 * n_rows),
+        sharex="col",
+    )
+    axes = np.atleast_2d(axes)
 
     for c, param in enumerate(param_keys):
-        ax = axes[c]
         true_val, latex_label = true_params[param]
 
         arrays = [
-            final_samples[m]["df"][param].to_numpy(dtype=float)
+            budget_samples[b][m]["df"][param].to_numpy(dtype=float)
+            for b in budget_rows
             for m in ordered_methods
         ]
         if mcmc_samples is not None and param in mcmc_samples:
@@ -301,88 +315,92 @@ def plot_marginal_densities(results: dict, true_params: dict, mcmc_samples: pd.D
         all_vals = np.concatenate(arrays)
         span = np.max(all_vals) - np.min(all_vals)
 
-        # padding
         xmin = min(np.min(all_vals), true_val) - 0.1 * span
         xmax = max(np.max(all_vals), true_val) + 0.1 * span
         x_grid = np.linspace(xmin, xmax, 400)
 
-        ax.axvline(
-            true_val,
-            color="green",
-            linestyle="--",
-            label="True value" if c == 0 else "_nolegend_",
-        )
+        for r, max_budget in enumerate(budget_rows):
+            ax = axes[r, c]
 
-        if mcmc_samples is not None and param in mcmc_samples:
-            mcmc_vals = mcmc_samples[param].to_numpy(dtype=float)
-            mcmc_kde = gaussian_kde(mcmc_vals)
-            mcmc_density = mcmc_kde(x_grid)
-            ax.plot(
-                x_grid,
-                mcmc_density,
-                color="orange",
-                label="Exact MCMC" if c == 0 else "_nolegend_",
-            )
-            ax.fill_between(
-                x_grid,
-                mcmc_density,
-                color="orange",
-                alpha=0.10,
+            ax.axvline(
+                true_val,
+                color="green",
+                linestyle="--",
+                label="True value" if (r == 0 and c == 0) else "_nolegend_",
             )
 
-        for method in ordered_methods:
-            style = METHOD_STYLES.get(
-                method, {"color": "gray", "marker": "d", "label": method}
+            if mcmc_samples is not None and param in mcmc_samples:
+                mcmc_vals = mcmc_samples[param].to_numpy(dtype=float)
+                mcmc_kde = gaussian_kde(mcmc_vals)
+                mcmc_density = mcmc_kde(x_grid)
+                ax.plot(
+                    x_grid,
+                    mcmc_density,
+                    color="orange",
+                    label="Exact MCMC" if (r == 0 and c == 0) else "_nolegend_",
+                )
+                ax.fill_between(
+                    x_grid,
+                    mcmc_density,
+                    color="orange",
+                    alpha=0.10,
+                )
+
+            for method in ordered_methods:
+                style = METHOD_STYLES.get(
+                    method, {"color": "gray", "marker": "d", "label": method}
+                )
+                vals = budget_samples[max_budget][method]["df"][param].to_numpy(dtype=float)
+                wts = budget_samples[max_budget][method]["weights"]
+
+                kde = gaussian_kde(vals, weights=wts)
+                density = kde(x_grid)
+
+                ax.plot(
+                    x_grid,
+                    density,
+                    color=style["color"],
+                    label=style["label"] if (r == 0 and c == 0) else "_nolegend_",
+                )
+                ax.fill_between(
+                    x_grid,
+                    density,
+                    color=style["color"],
+                    alpha=0.10,
+                )
+
+            ax.set_xlim(xmin, xmax)
+            ax.set_ylim(bottom=0)
+            ax.tick_params(axis="both", labelsize=8.5, direction="in", top=True, right=True)
+
+            if r == n_rows - 1:
+                ax.set_xlabel(latex_label, fontsize=10)
+
+            ax.text(
+                0.95,
+                0.90,
+                latex_label,
+                transform=ax.transAxes,
+                ha="right",
+                va="top",
+                fontsize=11,
+                fontweight="bold",
             )
-            vals = final_samples[method]["df"][param].to_numpy(dtype=float)
-            wts = final_samples[method]["weights"]
 
-            kde = gaussian_kde(vals, weights=wts)
-            density = kde(x_grid)
-
-            ax.plot(
-                x_grid,
-                density,
-                color=style["color"],
-                label=style["label"] if c == 0 else "_nolegend_",
-            )
-            ax.fill_between(
-                x_grid,
-                density,
-                color=style["color"],
-                alpha=0.10,
-            )
-
-        ax.set_xlim(xmin, xmax)
-        ax.set_ylim(bottom=0)
-        ax.tick_params(axis="both", labelsize=8.5, direction="in", top=True, right=True)
-        ax.set_xlabel(latex_label, fontsize=10)
-        if c == 0:
-            ax.set_ylabel("Posterior density", fontsize=10)
-
-        ax.text(
-            0.95,
-            0.90,
-            latex_label,
-            transform=ax.transAxes,
-            ha="right",
-            va="top"
-        )
-
-    # add legend
-    handles, labels = axes[0].get_legend_handles_labels()
+    handles, labels = axes[0, 0].get_legend_handles_labels()
     fig.legend(
         handles,
         labels,
         loc="upper center",
-        bbox_to_anchor=(0.5, 0.89),
+        bbox_to_anchor=(0.5, 0.945),
         ncol=len(labels),
         frameon=False,
         fontsize=8.5,
     )
     fig.suptitle(
-        r"Final Marginal Posteriors ($\mu=2.5, \sigma=0.5, \tau=1.5$)"
+        r"Marginal Posteriors Across Simulation Budgets ($\mu=2.5, \sigma=0.5, \tau=1.5$)"
     )
+    plt.subplots_adjust(top=0.90, wspace=0.18, hspace=0.18)
 
     plt.show()
 
@@ -410,7 +428,8 @@ if __name__ == "__main__":
     plot_marginal_densities(
         results=results,
         true_params=true_params,
-        mcmc_samples=mcmc_df
+        mcmc_samples=mcmc_df,
+        budget_rows=rows
     )
 
     plot(
