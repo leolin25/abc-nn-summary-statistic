@@ -45,8 +45,8 @@ if __name__ == "__main__":
 
     h = 0.01 # step size
     T = 10.0 # total time
-    mu, sigma = 0.1, 0.2 # drift and diffusion coefficients
-    tau = 0.5 # mean reversion speed
+    mu, sigma = 2.5, 0.5 # drift and diffusion coefficients
+    tau = 1.5 # mean reversion speed
     x0 = 0.0 # initial condition
     n_paths = 50 # number of trajectories
 
@@ -61,7 +61,7 @@ if __name__ == "__main__":
     # Plot the theoretical mean as a dashed line for reference
     plt.axhline(mu, color='black', linestyle='--', linewidth=2, label='Long-term Mean ($\mu$)')
 
-    plt.title(f'{n_paths} Exact Simulations of an Ornstein-Uhlenbeck Process')
+    plt.title(rf'{n_paths} Simulations of an Ornstein-Uhlenbeck Process ($\mu=2.5, \sigma=0.5, \tau=1.5$)')
     plt.xlabel('Time')
     plt.ylabel('X(t)')
     plt.legend()
