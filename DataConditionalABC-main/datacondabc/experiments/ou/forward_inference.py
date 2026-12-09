@@ -56,7 +56,7 @@ results = abcsmc_forward(
     q=75, # use percentile instead of quartile
     max_sims=1e+7,
     init_size=20000,
-    amortized=False,
+    amortized=True,
     always_train=False,
     ckpt_path=None
 )
