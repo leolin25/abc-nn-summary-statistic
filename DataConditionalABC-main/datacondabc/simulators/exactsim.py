@@ -42,30 +42,36 @@ def ou_exact(h: float, T: float, mu: float, sigma: float, tau: float, x0: float,
 
 
 @nb.njit
-def cir(x0: float, n: int, dt: float, theta: np.ndarray):
-    """Exact sample from the Cox-Ingersoll-Ross model.
-
-    Args:
-        x0 (float): Initial state.
-        n (int): Number of observations (without x0).
-        dt (float): Timestep
-        theta (np.ndarray): Parameter.
-
-    Returns:
-        np.ndarray: Cox-Ingersoll-Ross trajectory.
+def cir_exact(h: float, T: float, mu: float, b: float, theta: float, x0: float, n_paths: int = 1) -> tuple[np.ndarray, np.ndarray]:
     """
-    # Extract parameters.
-    a, b, s = theta
+    Simulates a Cox-Ingersoll-Ross (CIR) process using exact solution.
+    Args:
+        h (float): step size
+        T (float): total time
+        mu (float): long-term mean
+        b (float): diffusion coefficient
+        theta (float): mean reversion rate
+        x0 (float): initial condition
+        n_paths (int): number of trajectories to simulate
+    Returns:
+        tuple[np.ndarray, np.ndarray]: simulated sequences and time points
+    """
+    n_steps = int(T / h)
+    t = np.linspace(0, T, n_steps + 1)
 
-    # Allocate space for the forward trajectory.
-    x = np.zeros(n + 1)
-    x[0] = x0
+    # Initialize a 2D array: rows being time steps and columns being trajectories
+    X = np.zeros((n_steps + 1, n_paths))
+    X[0, :] = x0  # initial condition for all paths
 
-    # Incrementally sample from the transition density.
-    for i in range(1, n + 1):
-        c = 2 * b / ((1 - exp(-b * dt)) * s**2)
-        ncp = 2 * c * x[i - 1] * exp(-b * dt)
-        df = 4 * a * b / s**2
-        x[i] = np.random.noncentral_chisquare(df, nonc=ncp) / (2 * c)
+    # Precompute transition constants
+    exp_term = np.exp(-theta * h)
+    scale = (b**2 * (1.0 - exp_term)) / (4.0 * theta)  # equals 1 / (2 * c)
+    df = (4.0 * theta * mu) / (b**2)
+    ncp_factor = exp_term / scale  # equals 2 * c * exp(-theta * h)
 
-    return x
+    for i in range(n_steps):
+        for j in range(n_paths):
+            ncp = ncp_factor * X[i, j]
+            X[i + 1, j] = scale * np.random.noncentral_chisquare(df, nonc=ncp)
+
+    return X, t

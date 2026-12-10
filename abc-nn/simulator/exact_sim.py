@@ -43,9 +43,10 @@ def ou_exact(h: float, T: float, mu: float, sigma: float, tau: float, x0: float,
 
 import numpy as np
 
+@nb.njit
 def cir_exact(h: float, T: float, mu: float, b: float, theta: float, x0: float, n_paths: int = 1) -> tuple[np.ndarray, np.ndarray]:
     """
-    Simulates a Cox-Ingersoll-Ross (CIR) process using exact transition distribution.
+    Simulates a Cox-Ingersoll-Ross (CIR) process using exact solution.
     Args:
         h (float): step size
         T (float): total time
@@ -64,15 +65,16 @@ def cir_exact(h: float, T: float, mu: float, b: float, theta: float, x0: float, 
     X = np.zeros((n_steps + 1, n_paths))
     X[0, :] = x0  # initial condition for all paths
 
-    # Calculate transition constants
+    # Precompute transition constants
     exp_term = np.exp(-theta * h)
-    c = (b**2 / (4.0 * theta)) * (1.0 - exp_term)
-    d = (4.0 * theta * mu) / (b**2)
-    lam_factor = exp_term / c
+    scale = (b**2 * (1.0 - exp_term)) / (4.0 * theta)  # equals 1 / (2 * c)
+    df = (4.0 * theta * mu) / (b**2)
+    ncp_factor = exp_term / scale  # equals 2 * c * exp(-theta * h)
 
     for i in range(n_steps):
-        lam = lam_factor * X[i, :]
-        X[i + 1, :] = c * np.random.noncentral_chisquare(d, lam)
+        for j in range(n_paths):
+            ncp = ncp_factor * X[i, j]
+            X[i + 1, j] = scale * np.random.noncentral_chisquare(df, nonc=ncp)
 
     return X, t
 
