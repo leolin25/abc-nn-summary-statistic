@@ -3,6 +3,8 @@ import numpy as np
 import matplotlib.pyplot as plt
 import numba as nb
 
+# exact simulations
+
 @nb.njit
 def ou_exact(h: float, T: float, mu: float, sigma: float, tau: float, x0: float, n_paths: int = 1) -> tuple[np.ndarray, np.ndarray]:
     """
@@ -37,6 +39,43 @@ def ou_exact(h: float, T: float, mu: float, sigma: float, tau: float, x0: float,
     for i in range(n_steps):
         X[i+1, :] = X[i, :] * exp_term + mu * (1 - exp_term) + np.sqrt(var) * Z[i, :]
     
+    return X, t
+
+import numpy as np
+
+def cir_exact(h: float, T: float, mu: float, sigma: float, tau: float, x0: float, n_paths: int = 1) -> tuple[np.ndarray, np.ndarray]:
+    """
+    Simulates a Cox-Ingersoll-Ross (CIR) process using exact transition distribution.
+    Args:
+        h (float): step size
+        T (float): total time
+        mu (float): long-term mean
+        sigma (float): diffusion coefficient
+        tau (float): mean reversion timescale
+        x0 (float): initial condition
+        n_paths (int): number of trajectories to simulate
+    Returns:
+        tuple[np.ndarray, np.ndarray]: simulated sequences and time points
+    """
+    n_steps = int(T / h)
+    t = np.linspace(0, T, n_steps + 1)
+
+    # Initialize a 2D array: rows being time steps and columns being trajectories
+    X = np.zeros((n_steps + 1, n_paths))
+    X[0, :] = x0  # initial condition for all paths
+
+    theta = 1.0 / tau  # mean reversion rate
+
+    # Calculate transition constants
+    exp_term = np.exp(-theta * h)
+    c = (sigma**2 / (4.0 * theta)) * (1.0 - exp_term)
+    d = (4.0 * theta * mu) / (sigma**2)
+    lam_factor = exp_term / c
+
+    for i in range(n_steps):
+        lam = lam_factor * X[i, :]
+        X[i + 1, :] = c * np.random.noncentral_chisquare(d, lam)
+
     return X, t
 
 if __name__ == "__main__":
