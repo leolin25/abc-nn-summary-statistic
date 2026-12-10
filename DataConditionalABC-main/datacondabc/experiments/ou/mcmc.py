@@ -18,7 +18,7 @@ obs = np.load(results_dir / "obs_data.npy")
 priors = [
     uniform(loc=0.01, scale=4.99),
     uniform(loc=0.01, scale=0.99),
-    uniform(loc=0.01, scale=4.99),
+    uniform(loc=0.01, scale=4.99)
 ]
 
 chain = mcmc(
@@ -26,7 +26,7 @@ chain = mcmc(
     prior=priors,
     h=0.01,
     xo=obs,
-    iterations=100_000,
+    iterations=100000,
 )
 
 np.save(results_dir / "mcmc_posterior_samples.npy", chain)

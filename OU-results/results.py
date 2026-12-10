@@ -7,8 +7,8 @@ from scipy.stats import gaussian_kde
 
 # change run date between experiment folders
 RUN_DATE = "10-12-26"
-BASE_DIR = Path(__file__).resolve().parent
-DATA_DIR = BASE_DIR / RUN_DATE
+FOLDER_DIR = Path(__file__).resolve().parent
+DATA_DIR = FOLDER_DIR / RUN_DATE
 
 true_params = {
     "mu": (2.5, r"$\mu$"),

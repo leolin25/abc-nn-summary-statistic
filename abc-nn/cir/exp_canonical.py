@@ -43,7 +43,7 @@ def simulate_cir(particle):
 prior_bounds = np.array([[1, 10], [0.01, 1]])
 n_samples = 1000
 
-# prior_bounds shape: (2, 2) where row 0 is mu, row 1 is b
+# prior_bounds shape: (2, 2) where row 0 is mu, row 1 is b  
 low_bounds = prior_bounds[:, 0]
 high_bounds = prior_bounds[:, 1]
 

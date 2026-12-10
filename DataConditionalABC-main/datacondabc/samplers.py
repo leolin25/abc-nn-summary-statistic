@@ -15,6 +15,7 @@ import torch.multiprocessing as mp
 from datacondabc.nnets import PENCNN
 from pytorch_lightning.callbacks.early_stopping import EarlyStopping
 from pytorch_lightning.callbacks.model_checkpoint import ModelCheckpoint
+from scipy.special import gammaln
 
 from datacondabc.utilities import (
     norm_logpdf,
@@ -921,7 +922,7 @@ def abcsmc_forward(
         cum_total_sim[: t+1]
     )
 
-
+# mcmc for ou process
 def mcmc(theta, prior, h, xo, iterations=100000):
     """
     def loglik(r, dt, theta):
@@ -991,4 +992,103 @@ def mcmc(theta, prior, h, xo, iterations=100000):
         if t > 10_000 and t % 1_000 == 0:
             cov = s_d * np.cov(chain[:t].T) + s_d * eps * np.eye(p)
                                                         
+    return chain
+
+# mcmc for CIR process
+def mcmc_cir(theta, prior, h, xo, iterations=100000, sigma=0.5):
+    x_prev = xo[:-1]
+    x_next = xo[1:]
+    zero_mask = x_prev == 0.0 # should only be for initial condition, but just in case
+    pos_mask = ~zero_mask
+
+    def loglik(theta: np.ndarray) -> float:
+        if len(theta) == 2:
+            mu, b = theta
+            s = sigma
+        else:
+            mu, b, s = theta
+
+        if mu <= 0.0 or b <= 0.0 or s <= 0.0:
+            return -np.inf
+
+        exp_term = np.exp(-b * h)
+        c = (2.0 * b) / ((1.0 - exp_term) * (s**2))
+        q = (2.0 * b * mu) / (s**2) - 1.0
+        if q <= -1.0 or not np.isfinite(c) or not np.isfinite(q):
+            return -np.inf
+
+        log_c = np.log(c)
+        logpdf = 0.0
+
+        # for any zero values
+        if np.any(zero_mask):
+            v0 = c * x_next[zero_mask]
+            if np.any(v0 <= 0.0):
+                return -np.inf
+            logpdf += np.sum(log_c - v0 + q * np.log(v0) - gammaln(q + 1.0))
+
+        # for any positive values
+        if np.any(pos_mask):
+            u = c * x_prev[pos_mask] * exp_term
+            v = c * x_next[pos_mask]
+            if np.any(v <= 0.0):
+                return -np.inf
+
+            z = 2.0 * np.sqrt(u * v)
+            bessel = ive(q, z)
+            valid = bessel > 0.0
+
+            if np.any(valid):
+                uv, vv = u[valid], v[valid]
+                logpdf += np.sum(
+                    log_c
+                    - (uv + vv)
+                    + (q / 2.0) * (np.log(vv) - np.log(uv))
+                    + np.log(bessel[valid])
+                    + z[valid]
+                )
+
+            if np.any(~valid):
+                uu, vu = u[~valid], v[~valid]
+                logpdf += np.sum(
+                    log_c - (uu + vu) + q * np.log(vu) - gammaln(q + 1.0)
+                )
+
+        return float(logpdf) if np.isfinite(logpdf) else -np.inf
+
+    def logprior(theta: np.ndarray) -> float:
+        return sum(prior[k].logpdf(theta[k]) for k in range(len(theta)))
+
+    p = len(theta)
+    eps = 10e-8
+    s_d = (2.4**2) / p
+
+    # Covariance for the proposal density.
+    cov = np.diag([0.01**2] * p)
+
+    # Markov chain in which we store the parameter values.
+    chain = np.zeros((iterations, p))
+    chain[0] = theta
+
+    # The initial likelihood.
+    lik = loglik(theta)
+    lp_old = logprior(theta)
+
+    # Start MCMC.
+    for t in tqdm(range(1, iterations)):
+        theta_new = np.random.multivariate_normal(theta, cov)
+        lp_new = logprior(theta_new)
+
+        if np.isfinite(lp_new):
+            lik_new = loglik(theta_new)
+            alpha = (lik_new + lp_new) - (lik + lp_old)
+            if np.log(np.random.uniform()) < alpha:
+                theta = theta_new
+                lik = lik_new
+                lp_old = lp_new
+        chain[t] = theta
+
+        if t > 10_000 and t % 1_000 == 0:
+            cov = s_d * np.cov(chain[:t].T) + s_d * eps * np.eye(p)
+
     return chain
