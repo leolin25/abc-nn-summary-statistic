@@ -57,7 +57,7 @@ results = abcsmc_forward(
     max_sims=1e+7,
     init_size=20000,
     amortized=False,
-    always_train=False,
+    always_train=True,
     ckpt_path=None
 )
 total_runtime_sec = time.perf_counter() - t_start
