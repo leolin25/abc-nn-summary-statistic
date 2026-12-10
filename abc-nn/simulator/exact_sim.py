@@ -43,15 +43,15 @@ def ou_exact(h: float, T: float, mu: float, sigma: float, tau: float, x0: float,
 
 import numpy as np
 
-def cir_exact(h: float, T: float, mu: float, sigma: float, tau: float, x0: float, n_paths: int = 1) -> tuple[np.ndarray, np.ndarray]:
+def cir_exact(h: float, T: float, mu: float, b: float, theta: float, x0: float, n_paths: int = 1) -> tuple[np.ndarray, np.ndarray]:
     """
     Simulates a Cox-Ingersoll-Ross (CIR) process using exact transition distribution.
     Args:
         h (float): step size
         T (float): total time
         mu (float): long-term mean
-        sigma (float): diffusion coefficient
-        tau (float): mean reversion timescale
+        b (float): diffusion coefficient
+        theta (float): mean reversion rate
         x0 (float): initial condition
         n_paths (int): number of trajectories to simulate
     Returns:
@@ -64,12 +64,10 @@ def cir_exact(h: float, T: float, mu: float, sigma: float, tau: float, x0: float
     X = np.zeros((n_steps + 1, n_paths))
     X[0, :] = x0  # initial condition for all paths
 
-    theta = 1.0 / tau  # mean reversion rate
-
     # Calculate transition constants
     exp_term = np.exp(-theta * h)
-    c = (sigma**2 / (4.0 * theta)) * (1.0 - exp_term)
-    d = (4.0 * theta * mu) / (sigma**2)
+    c = (b**2 / (4.0 * theta)) * (1.0 - exp_term)
+    d = (4.0 * theta * mu) / (b**2)
     lam_factor = exp_term / c
 
     for i in range(n_steps):

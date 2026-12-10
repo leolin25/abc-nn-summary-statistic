@@ -1,46 +1,49 @@
+import sys
 import time
-
-from simulator import abcsmc_forward, ou_exact
-from simulator.sum_statistics import BaseSummary, CanonicalSummary, ModelSummary, NeuralSummary
-from simulator.utilities import sample_prior
-from functools import partial
-import numpy as np
-import matplotlib.pyplot as plt
-from scipy.stats import gaussian_kde
-import pandas as pd
 from pathlib import Path
 
+import numpy as np
+import pandas as pd
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from simulator import abcsmc_forward
+from simulator.exact_sim import cir_exact
+from simulator.sum_statistics import ModelSummary
+
 """
-This file is for experimenting the ABC-SMC algorithm with canonical summary statistics
+This file is for experimenting the ABC-SMC loop with model-based summary statistics.
 """
 
 OBS_DATA_PATH = Path(__file__).resolve().parent / 'obs_data.npy'
 
-# simulate an Ornstein-Uhlenbeck process to generate observed data
-#obs = ou_exact(h=0.01, T=10.0, mu=2.5, sigma=0.5, tau=1.5, x0=0.0, n_paths=1)[0].flatten()
+# generate obs data
+#obs = cir_exact(h=1e-5, T=10.0, mu=6, b=0.2, theta=2, x0=0.0, n_paths=1)[0].flatten()
 #np.save(OBS_DATA_PATH, obs)
 
 # load saved obs data
-obs = np.load(OBS_DATA_PATH)
+obs = np.load(OBS_DATA_PATH)[::1000] # subsample 1 in 1000
 
-def simulate_ou(particle):
-    mu, sigma, tau = particle
-    trajectory = ou_exact(
+def simulate_cir(particle):
+    mu, b = particle
+    trajectory = cir_exact(
         h=0.01,
         T=10.0,
         mu=mu,
-        sigma=sigma,
-        tau=tau,
+        b=b,
+        theta=2,
         x0=0.0,
         n_paths=1,
     )[0]
     return trajectory.flatten()
 
 # sample 1000 particles from prior to fit summary statistic
-prior_bounds = np.array([[0.01, 5], [0.01, 1], [0.01, 5]])
+prior_bounds = np.array([[1, 10], [0.01, 1]])
 n_samples = 1000
 
-# prior_bounds shape: (3, 2) where row 0 is mu, row 1 is sigma, row 2 is tau
+# prior_bounds shape: (2, 2) where row 0 is mu, row 1 is b
 low_bounds = prior_bounds[:, 0]
 high_bounds = prior_bounds[:, 1]
 
@@ -51,22 +54,21 @@ prior_particles = np.random.uniform(
 )
 
 # simulate trajectories for each sampled particle vector
-calibration_paths = np.array([simulate_ou(particle) for particle in prior_particles])
+calibration_paths = np.array([simulate_cir(particle) for particle in prior_particles])
 
-# initialize canonical sum stats
-summarise = CanonicalSummary()
+# initialize model sum stats
+summarise = ModelSummary(obs=obs, dt=0.01)
 summarise.fit(calibration_paths)
 
-# print diagnostic data
-print('Fitted summary statistic medians: ', summarise.medians)
-print('Fitted summary statistic MADs: ', summarise.mads)
+# print diagonostic data
+print('Fitted IAE balancing weight: ', summarise.weight)
+print('Observed summary check: ', summarise(obs))
 
-# start the abc
 t_start = time.perf_counter()
 results = abcsmc_forward(
     obs=obs,
     prior_bounds=prior_bounds,
-    simulator=simulate_ou,
+    simulator=simulate_cir,
     summarise=summarise,
     n_part=1000,
     max_iter=100,
@@ -102,15 +104,14 @@ for j in range(obs_summaries_np.shape[1]):
     metrics_data[f"obs_summary_{j}"] = obs_summaries_np[:, j]
 
 round_metrics_df = pd.DataFrame(metrics_data)
-round_metrics_df.to_csv(f"canonical_round_metrics.csv", index=False)
+round_metrics_df.to_csv(f"m_cir_exact_round_metrics.csv", index=False)
 
 # save particles in long format
 particles_df = pd.DataFrame({
     "round": np.repeat(np.arange(1, n_rounds + 1), n_part),
     "particle_idx": np.tile(np.arange(n_part), n_rounds),
     "mu": abc_particles[:, :, 0].ravel(),
-    "sigma": abc_particles[:, :, 1].ravel(),
-    "tau": abc_particles[:, :, 2].ravel(),
+    "b": abc_particles[:, :, 1].ravel(),
     "weight": abc_weights.ravel(),
 })
-particles_df.to_csv(f"canonical_particles_weights.csv", index=False)
+particles_df.to_csv("m_cir_exact_particles_weights.csv", index=False)
