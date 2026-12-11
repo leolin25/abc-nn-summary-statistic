@@ -994,95 +994,147 @@ def mcmc(theta, prior, h, xo, iterations=100000):
                                                         
     return chain
 
-# mcmc for CIR process
-def mcmc_cir(theta, prior, h, xo, iterations=100000, sigma=0.5):
+# mcmc for CIR process 
+def mcmc_cir(theta, prior, h, xo, iterations=100000, sigma=2.0):
+    xo = np.asarray(xo, dtype=float).ravel()
+    if len(xo) > 10_000:
+        raise ValueError(
+            f"xo has {len(xo)} points—did you forget [::1000] subsampling for h={h}?"
+        )
+
     x_prev = xo[:-1]
     x_next = xo[1:]
-    zero_mask = x_prev == 0.0 # should only be for initial condition, but just in case
+    zero_mask = x_prev == 0.0
     pos_mask = ~zero_mask
 
-    def loglik(theta: np.ndarray) -> float:
-        if len(theta) == 2:
-            mu, b = theta
-            s = sigma
-        else:
-            mu, b, s = theta
+    # Precompute constant trajectory terms outside the MCMC loop
+    x_next_zero = x_next[zero_mask]
+    has_zero = x_next_zero.size > 0
 
-        if mu <= 0.0 or b <= 0.0 or s <= 0.0:
+    x_prev_pos = x_prev[pos_mask]
+    x_next_pos = x_next[pos_mask]
+    has_pos = x_prev_pos.size > 0
+    log_ratio_base = np.log(x_next_pos) - np.log(x_prev_pos)
+    sqrt_x_prod = 2.0 * np.sqrt(x_prev_pos * x_next_pos)
+
+    p = len(theta)
+
+    # Fast path for scipy.stats.uniform priors; fallback for general distributions
+    is_uniform = all(getattr(getattr(d, "dist", None), "name", "") == "uniform" for d in prior)
+    if is_uniform:
+        lows = np.array([d.support()[0] for d in prior], dtype=float)
+        highs = np.array([d.support()[1] for d in prior], dtype=float)
+        uniform_lp = float(-np.sum(np.log(highs - lows)))
+
+        def logprior(th: np.ndarray) -> float:
+            if np.any(th < lows) or np.any(th > highs):
+                return -np.inf
+            return uniform_lp
+    else:
+        def logprior(th: np.ndarray) -> float:
+            return sum(prior[k].logpdf(th[k]) for k in range(p))
+
+    def loglik(th: np.ndarray) -> float:
+        if p == 2:
+            mu, b = th
+            rate = sigma
+        else:
+            mu, b, rate = th
+
+        if mu <= 0.0 or b <= 0.0 or rate <= 0.0:
             return -np.inf
 
-        exp_term = np.exp(-b * h)
-        c = (2.0 * b) / ((1.0 - exp_term) * (s**2))
-        q = (2.0 * b * mu) / (s**2) - 1.0
+        exp_term = np.exp(-rate * h)
+        b2 = b * b
+        c = (2.0 * rate) / ((1.0 - exp_term) * b2)
+        q = (2.0 * rate * mu) / b2 - 1.0
         if q <= -1.0 or not np.isfinite(c) or not np.isfinite(q):
             return -np.inf
 
         log_c = np.log(c)
         logpdf = 0.0
 
-        # for any zero values
-        if np.any(zero_mask):
-            v0 = c * x_next[zero_mask]
+        # Exact Gamma limit when x_{t-1} == 0 (e.g., X_0 = 0)
+        if has_zero:
+            v0 = c * x_next_zero
             if np.any(v0 <= 0.0):
                 return -np.inf
             logpdf += np.sum(log_c - v0 + q * np.log(v0) - gammaln(q + 1.0))
 
-        # for any positive values
-        if np.any(pos_mask):
-            u = c * x_prev[pos_mask] * exp_term
-            v = c * x_next[pos_mask]
+        # Exact non-central chi-squared transition density when x_{t-1} > 0
+        if has_pos:
+            c_exp = c * exp_term
+            u = c_exp * x_prev_pos
+            v = c * x_next_pos
             if np.any(v <= 0.0):
                 return -np.inf
 
-            z = 2.0 * np.sqrt(u * v)
+            z = np.sqrt(c * c_exp) * sqrt_x_prod
             bessel = ive(q, z)
             valid = bessel > 0.0
 
-            if np.any(valid):
-                uv, vv = u[valid], v[valid]
-                logpdf += np.sum(
-                    log_c
-                    - (uv + vv)
-                    + (q / 2.0) * (np.log(vv) - np.log(uv))
-                    + np.log(bessel[valid])
-                    + z[valid]
+            if np.all(valid):
+                logpdf += (
+                    u.size * log_c
+                    - np.sum(u + v)
+                    + 0.5 * q * np.sum(log_ratio_base + rate * h)
+                    + np.sum(np.log(bessel) + z)
                 )
+            else:
+                if np.any(valid):
+                    logpdf += (
+                        np.count_nonzero(valid) * log_c
+                        - np.sum(u[valid] + v[valid])
+                        + 0.5 * q * np.sum(log_ratio_base[valid] + rate * h)
+                        + np.sum(np.log(bessel[valid]) + z[valid])
+                    )
+                # Olver's uniform asymptotic expansion if ive(q, z) underflows for large q
+                inv = ~valid
+                ui, vi, zi = u[inv], v[inv], z[inv]
+                if q > 0.0:
+                    zeta = zi / q
+                    root = np.sqrt(1.0 + zeta * zeta)
+                    log_iq = (
+                        q * (root + np.log(zeta / (1.0 + root)))
+                        - 0.5 * np.log(2.0 * np.pi * q)
+                        - 0.25 * np.log(1.0 + zeta * zeta)
+                    )
+                else:
+                    log_iq = zi - 0.5 * np.log(2.0 * np.pi * zi)
 
-            if np.any(~valid):
-                uu, vu = u[~valid], v[~valid]
-                logpdf += np.sum(
-                    log_c - (uu + vu) + q * np.log(vu) - gammaln(q + 1.0)
+                logpdf += (
+                    np.count_nonzero(inv) * log_c
+                    - np.sum(ui + vi)
+                    + 0.5 * q * np.sum(log_ratio_base[inv] + rate * h)
+                    + np.sum(log_iq)
                 )
 
         return float(logpdf) if np.isfinite(logpdf) else -np.inf
 
-    def logprior(theta: np.ndarray) -> float:
-        return sum(prior[k].logpdf(theta[k]) for k in range(len(theta)))
-
-    p = len(theta)
-    eps = 10e-8
+    eps = 1e-7
     s_d = (2.4**2) / p
 
-    # Covariance for the proposal density.
+    # Covariance and cached Cholesky factor for proposal density
     cov = np.diag([0.01**2] * p)
+    chol = np.linalg.cholesky(cov)
 
-    # Markov chain in which we store the parameter values.
+    # Pre-draw random variates
+    theta = np.asarray(theta, dtype=float).copy()
     chain = np.zeros((iterations, p))
     chain[0] = theta
+    z_proposals = np.random.standard_normal((iterations, p))
+    log_uniforms = np.log(np.random.uniform(size=iterations))
 
-    # The initial likelihood.
     lik = loglik(theta)
     lp_old = logprior(theta)
 
-    # Start MCMC.
-    for t in tqdm(range(1, iterations)):
-        theta_new = np.random.multivariate_normal(theta, cov)
+    for t in tqdm(range(1, iterations), mininterval=2.0):
+        theta_new = theta + chol @ z_proposals[t]
         lp_new = logprior(theta_new)
 
         if np.isfinite(lp_new):
             lik_new = loglik(theta_new)
-            alpha = (lik_new + lp_new) - (lik + lp_old)
-            if np.log(np.random.uniform()) < alpha:
+            if log_uniforms[t] < (lik_new + lp_new) - (lik + lp_old):
                 theta = theta_new
                 lik = lik_new
                 lp_old = lp_new
@@ -1090,5 +1142,6 @@ def mcmc_cir(theta, prior, h, xo, iterations=100000, sigma=0.5):
 
         if t > 10_000 and t % 1_000 == 0:
             cov = s_d * np.cov(chain[:t].T) + s_d * eps * np.eye(p)
+            chol = np.linalg.cholesky(cov)
 
     return chain

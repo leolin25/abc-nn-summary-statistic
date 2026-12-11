@@ -12,8 +12,8 @@ if str(PKG_ROOT) not in sys.path:
 
 from datacondabc.samplers import mcmc_cir
 
-results_dir = REPO_ROOT / "CIR-results-exact" / "10-12-26"
-obs = np.load(results_dir / "obs_data.npy")
+results_dir = REPO_ROOT / "CIR-results-exact" / "11-12-26"
+obs = np.load(results_dir / "obs_data_cir.npy")[::1000] # subsample 1 in 1000
 
 priors = [
     uniform(loc=1.0, scale=9.0),
@@ -26,6 +26,7 @@ chain = mcmc_cir(
     h=0.01,
     xo=obs,
     iterations=100000,
+    sigma=2
 )
 
 np.save(results_dir / "mcmc_posterior_samples.npy", chain)

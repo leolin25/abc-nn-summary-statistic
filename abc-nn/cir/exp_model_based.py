@@ -17,7 +17,7 @@ from simulator.sum_statistics import ModelSummary
 This file is for experimenting the ABC-SMC loop with model-based summary statistics.
 """
 
-OBS_DATA_PATH = Path(__file__).resolve().parent / 'obs_data.npy'
+OBS_DATA_PATH = Path(__file__).resolve().parent / 'obs_data_cir.npy'
 
 # generate obs data
 #obs = cir_exact(h=1e-5, T=10.0, mu=6, b=0.2, theta=2, x0=0.0, n_paths=1)[0].flatten()

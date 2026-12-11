@@ -42,7 +42,7 @@ prior_bounds = np.array([[1, 10], [0.01, 1]])
 
 # load saved obs data
 script_dir = Path(__file__).resolve().parent
-obs_1d = np.load(script_dir / 'obs_data.npy')[::1000] # subsample 1 in 1000
+obs_1d = np.load(script_dir / 'obs_data_cir.npy')[::1000] # subsample 1 in 1000
 obs = obs_1d.reshape(1, 1, -1)
 
 # record time
@@ -57,7 +57,7 @@ results = abcsmc_forward(
     max_sims=1e+7,
     init_size=20000,
     amortized=False,
-    always_train=True,
+    always_train=False,
     ckpt_path=None
 )
 total_runtime_sec = time.perf_counter() - t_start
