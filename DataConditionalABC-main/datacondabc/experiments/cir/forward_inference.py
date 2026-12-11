@@ -32,7 +32,7 @@ def simulate_cir(particle):
         mu=mu,
         b=b,
         theta=2,
-        x0=0.0,
+        x0=6.0,
         n_paths=1,
     )[0]
     return trajectory[1:].flatten() # exclude initial condition at t=0
