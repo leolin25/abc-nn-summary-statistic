@@ -105,7 +105,7 @@ for j in range(obs_summaries_np.shape[1]):
     metrics_data[f"obs_summary_{j}"] = obs_summaries_np[:, j]
 
 round_metrics_df = pd.DataFrame(metrics_data)
-round_metrics_df.to_csv(f"c_cir_exact_round_metrics.csv", index=False)
+round_metrics_df.to_csv(f"canonical_exact_round_metrics.csv", index=False)
 
 # save particles in long format
 particles_df = pd.DataFrame({
@@ -115,4 +115,4 @@ particles_df = pd.DataFrame({
     "b": abc_particles[:, :, 1].ravel(),
     "weight": abc_weights.ravel(),
 })
-particles_df.to_csv("c_cir_exact_particles_weights.csv", index=False)
+particles_df.to_csv("canonical_exact_particles_weights.csv", index=False)

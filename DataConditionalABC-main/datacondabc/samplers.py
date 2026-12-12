@@ -989,37 +989,26 @@ def mcmc(theta, prior, h, xo, iterations=100000):
                 lp_old = lp_new
         chain[t] = theta
 
-        if t > 10_000 and t % 1_000 == 0:
+        if t > 10000 and t % 1000 == 0:
             cov = s_d * np.cov(chain[:t].T) + s_d * eps * np.eye(p)
                                                         
     return chain
 
-# mcmc for CIR process 
+# mcmc for CIR process
 def mcmc_cir(theta, prior, h, xo, iterations=100000, sigma=2.0):
+    # obs data
     xo = np.asarray(xo, dtype=float).ravel()
-    if len(xo) > 10_000:
-        raise ValueError(
-            f"xo has {len(xo)} points—did you forget [::1000] subsampling for h={h}?"
-        )
 
     x_prev = xo[:-1]
     x_next = xo[1:]
-    zero_mask = x_prev == 0.0
-    pos_mask = ~zero_mask
+    n_transitions = x_prev.size
 
     # Precompute constant trajectory terms outside the MCMC loop
-    x_next_zero = x_next[zero_mask]
-    has_zero = x_next_zero.size > 0
-
-    x_prev_pos = x_prev[pos_mask]
-    x_next_pos = x_next[pos_mask]
-    has_pos = x_prev_pos.size > 0
-    log_ratio_base = np.log(x_next_pos) - np.log(x_prev_pos)
-    sqrt_x_prod = 2.0 * np.sqrt(x_prev_pos * x_next_pos)
+    log_ratio_base = np.log(x_next) - np.log(x_prev)
+    sqrt_x_prod = 2.0 * np.sqrt(x_prev * x_next)
 
     p = len(theta)
 
-    # Fast path for scipy.stats.uniform priors; fallback for general distributions
     is_uniform = all(getattr(getattr(d, "dist", None), "name", "") == "uniform" for d in prior)
     if is_uniform:
         lows = np.array([d.support()[0] for d in prior], dtype=float)
@@ -1052,62 +1041,50 @@ def mcmc_cir(theta, prior, h, xo, iterations=100000, sigma=2.0):
             return -np.inf
 
         log_c = np.log(c)
-        logpdf = 0.0
+        c_exp = c * exp_term
+        u = c_exp * x_prev
+        v = c * x_next
 
-        # Exact Gamma limit when x_{t-1} == 0 (e.g., X_0 = 0)
-        if has_zero:
-            v0 = c * x_next_zero
-            if np.any(v0 <= 0.0):
-                return -np.inf
-            logpdf += np.sum(log_c - v0 + q * np.log(v0) - gammaln(q + 1.0))
+        z = np.sqrt(c * c_exp) * sqrt_x_prod
+        bessel = ive(q, z)
+        valid = bessel > 0.0
 
-        # Exact non-central chi-squared transition density when x_{t-1} > 0
-        if has_pos:
-            c_exp = c * exp_term
-            u = c_exp * x_prev_pos
-            v = c * x_next_pos
-            if np.any(v <= 0.0):
-                return -np.inf
-
-            z = np.sqrt(c * c_exp) * sqrt_x_prod
-            bessel = ive(q, z)
-            valid = bessel > 0.0
-
-            if np.all(valid):
+        if np.all(valid):
+            logpdf = (
+                n_transitions * log_c
+                - np.sum(u + v)
+                + 0.5 * q * np.sum(log_ratio_base + rate * h)
+                + np.sum(np.log(bessel) + z)
+            )
+        else:
+            logpdf = 0.0
+            if np.any(valid):
                 logpdf += (
-                    u.size * log_c
-                    - np.sum(u + v)
-                    + 0.5 * q * np.sum(log_ratio_base + rate * h)
-                    + np.sum(np.log(bessel) + z)
+                    np.count_nonzero(valid) * log_c
+                    - np.sum(u[valid] + v[valid])
+                    + 0.5 * q * np.sum(log_ratio_base[valid] + rate * h)
+                    + np.sum(np.log(bessel[valid]) + z[valid])
+                )
+            # Olver's uniform asymptotic expansion if ive(q, z) underflows for large q
+            inv = ~valid
+            ui, vi, zi = u[inv], v[inv], z[inv]
+            if q > 0.0:
+                zeta = zi / q
+                root = np.sqrt(1.0 + zeta * zeta)
+                log_iq = (
+                    q * (root + np.log(zeta / (1.0 + root)))
+                    - 0.5 * np.log(2.0 * np.pi * q)
+                    - 0.25 * np.log(1.0 + zeta * zeta)
                 )
             else:
-                if np.any(valid):
-                    logpdf += (
-                        np.count_nonzero(valid) * log_c
-                        - np.sum(u[valid] + v[valid])
-                        + 0.5 * q * np.sum(log_ratio_base[valid] + rate * h)
-                        + np.sum(np.log(bessel[valid]) + z[valid])
-                    )
-                # Olver's uniform asymptotic expansion if ive(q, z) underflows for large q
-                inv = ~valid
-                ui, vi, zi = u[inv], v[inv], z[inv]
-                if q > 0.0:
-                    zeta = zi / q
-                    root = np.sqrt(1.0 + zeta * zeta)
-                    log_iq = (
-                        q * (root + np.log(zeta / (1.0 + root)))
-                        - 0.5 * np.log(2.0 * np.pi * q)
-                        - 0.25 * np.log(1.0 + zeta * zeta)
-                    )
-                else:
-                    log_iq = zi - 0.5 * np.log(2.0 * np.pi * zi)
+                log_iq = zi - 0.5 * np.log(2.0 * np.pi * zi)
 
-                logpdf += (
-                    np.count_nonzero(inv) * log_c
-                    - np.sum(ui + vi)
-                    + 0.5 * q * np.sum(log_ratio_base[inv] + rate * h)
-                    + np.sum(log_iq)
-                )
+            logpdf += (
+                np.count_nonzero(inv) * log_c
+                - np.sum(ui + vi)
+                + 0.5 * q * np.sum(log_ratio_base[inv] + rate * h)
+                + np.sum(log_iq)
+            )
 
         return float(logpdf) if np.isfinite(logpdf) else -np.inf
 
@@ -1140,7 +1117,7 @@ def mcmc_cir(theta, prior, h, xo, iterations=100000, sigma=2.0):
                 lp_old = lp_new
         chain[t] = theta
 
-        if t > 10_000 and t % 1_000 == 0:
+        if t > 10000 and t % 1000 == 0:
             cov = s_d * np.cov(chain[:t].T) + s_d * eps * np.eye(p)
             chol = np.linalg.cholesky(cov)
 

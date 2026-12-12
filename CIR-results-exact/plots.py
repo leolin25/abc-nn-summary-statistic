@@ -6,7 +6,7 @@ import pandas as pd
 from scipy.stats import gaussian_kde
 
 # change run date between experiment folders
-RUN_DATE = "11-12-26"
+RUN_DATE = "12-12-26"
 FOLDER_DIR = Path(__file__).resolve().parent
 DATA_DIR = FOLDER_DIR / RUN_DATE
 

@@ -12,7 +12,7 @@ if str(PKG_ROOT) not in sys.path:
 
 from datacondabc.samplers import mcmc_cir
 
-results_dir = REPO_ROOT / "CIR-results-exact" / "11-12-26"
+results_dir = REPO_ROOT / "CIR-results-exact" / "12-12-26"
 obs = np.load(results_dir / "obs_data_cir.npy")[::1000] # subsample 1 in 1000
 
 priors = [
