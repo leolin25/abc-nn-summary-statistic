@@ -391,7 +391,7 @@ def plot_marginal_densities(results: dict, true_params: dict, mcmc_samples: pd.D
         handles,
         labels,
         loc="upper center",
-        bbox_to_anchor=(0.5, 0.945),
+        bbox_to_anchor=(0.5, 0.95),
         ncol=len(labels),
         frameon=False,
         fontsize=8.5,
