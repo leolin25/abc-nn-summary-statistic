@@ -10,40 +10,40 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from simulator import abcsmc_forward
-from simulator.exact_sim import cir_exact
+from simulator.approx_sim import wr_ss
 from simulator.sum_statistics import ModelSummary
 
 """
 This file is for experimenting the ABC-SMC loop with model-based summary statistics.
 """
 
-OBS_DATA_PATH = Path(__file__).resolve().parent / 'obs_data_cir.npy'
+OBS_DATA_PATH = Path(__file__).resolve().parent / 'obs_data_wr.npy'
 
 # generate obs data
-#obs = cir_exact(h=1e-5, T=10.0, mu=6, b=0.2, theta=2, x0=0.0, n_paths=1)[0].flatten()
+#obs = wr_ss(h=0.01, T=100.0, mu=0.3, a=-0.2, theta=0.3, x0=6.0, n_paths=1)[0].flatten()
 #np.save(OBS_DATA_PATH, obs)
 
 # load saved obs data
 obs = np.load(OBS_DATA_PATH)[::1000] # subsample 1 in 1000
 
-def simulate_cir(particle):
-    mu, b = particle
-    trajectory = cir_exact(
+def simulate_wr(particle):
+    mu, a = particle
+    trajectory = wr_ss(
         h=0.01,
         T=10.0,
         mu=mu,
-        b=b,
-        theta=2,
-        x0=6.0,
+        a=a,
+        theta=0.3,
+        x0=0.0,
         n_paths=1,
     )[0]
     return trajectory.flatten()
 
 # sample 1000 particles from prior to fit summary statistic
-prior_bounds = np.array([[1, 10], [0.01, 1]])
+prior_bounds = np.array([[0.01, 1], [-1, -0.01]])
 n_samples = 1000
 
-# prior_bounds shape: (2, 2) where row 0 is mu, row 1 is b
+# prior_bounds shape: (2, 2) where row 0 is mu, row 1 is a
 low_bounds = prior_bounds[:, 0]
 high_bounds = prior_bounds[:, 1]
 
@@ -54,7 +54,7 @@ prior_particles = np.random.uniform(
 )
 
 # simulate trajectories for each sampled particle vector
-calibration_paths = np.array([simulate_cir(particle) for particle in prior_particles])
+calibration_paths = np.array([simulate_wr(particle) for particle in prior_particles])
 
 # initialize model sum stats
 summarise = ModelSummary(obs=obs, dt=0.01)
@@ -68,7 +68,7 @@ t_start = time.perf_counter()
 results = abcsmc_forward(
     obs=obs,
     prior_bounds=prior_bounds,
-    simulator=simulate_cir,
+    simulator=simulate_wr,
     summarise=summarise,
     n_part=1000,
     max_iter=100,
