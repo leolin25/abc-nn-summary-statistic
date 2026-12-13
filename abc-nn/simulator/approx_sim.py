@@ -32,30 +32,29 @@ def ou_eu(h: float, T: float, mu: float, sigma: float, tau: float, x0: float, n_
 
     return X, t
 
-if __name__ == "__main__":
-    # set a seed for reproducibility
-    np.random.seed(42)
+def wr_ss(h: float, T: float, mu: float, a: float, theta: float, x0: float, n_paths: int = 1):
+    """
+    Simulate the Wright-Fisher process using Strang splitting method
+    """
+    n_steps = int(T / h)
+    t = np.linspace(0.0, T, n_steps + 1)
 
-    h = 0.01 # step size
-    T = 10.0 # total time
-    mu, sigma = 0.1, 0.2 # drift and diffusion coefficients
-    tau = 0.5 # mean reversion speed
-    x0 = 0.0 # initial condition
-    n_paths = 50 # number of trajectories
+    # Initialize a 2D array: rows being time steps and columns being trajectories
+    X = np.zeros((n_steps + 1, n_paths))
+    X[0, :] = x0
 
-    simulated_sequences, t = ou_eu(h, T, mu, sigma, tau, x0, n_paths)
+    # Precompute step constants
+    exp_half = np.exp(-0.5 * theta * h)
+    a_sqrt_h = a * np.sqrt(h)
 
-    # create a plot of the simulated Ornstein-Uhlenbeck process
-    plt.figure(figsize=(12, 7))
+    for i in range(n_steps):
+        for j in range(n_paths):
+            x_half = mu + (X[i, j] - mu) * exp_half
 
-    # Plot all paths with low opacity so we can see the density distribution
-    plt.plot(t, simulated_sequences, color='green', alpha=0.5, linewidth=0.5)
+            diff_term = np.sqrt(max(x_half * (1.0 - x_half), 0.0))
+            x_diff = x_half + a_sqrt_h * diff_term * np.random.standard_normal()
+            x_diff = min(max(x_diff, 0.0), 1.0)
 
-    # Plot the theoretical mean as a dashed line for reference
-    plt.axhline(mu, color='black', linestyle='--', linewidth=2, label='Long-term Mean ($\mu$)')
+            X[i + 1, j] = mu + (x_diff - mu) * exp_half
 
-    plt.title(f'{n_paths} Euler-Maruyama Simulations of an Ornstein-Uhlenbeck Process')
-    plt.xlabel('Time')
-    plt.ylabel('X(t)')
-    plt.legend()
-    plt.show()
+    return X, t
