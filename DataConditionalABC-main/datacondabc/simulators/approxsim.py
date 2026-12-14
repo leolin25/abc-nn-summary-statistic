@@ -583,3 +583,31 @@ def smoother(
         randi = random_choice(np.exp(wback - logsumexp(wback)))
         xback[0, 0, curr_id] = x[randi, 0, curr_id]
     return xback
+
+@nb.njit
+def wr_ss(h: float, T: float, mu: float, a: float, theta: float, x0: float, n_paths: int = 1):
+    """
+    Simulate the Wright-Fisher process using Strang splitting method
+    """
+    n_steps = int(T / h)
+    t = np.linspace(0.0, T, n_steps + 1)
+
+    # Initialize a 2D array: rows being time steps and columns being trajectories
+    X = np.zeros((n_steps + 1, n_paths))
+    X[0, :] = x0
+
+    # Precompute step constants
+    exp_half = np.exp(-0.5 * theta * h)
+    a_sqrt_h = a * np.sqrt(h)
+
+    for i in range(n_steps):
+        for j in range(n_paths):
+            x_half = mu + (X[i, j] - mu) * exp_half
+
+            diff_term = np.sqrt(max(x_half * (1.0 - x_half), 0.0))
+            x_diff = x_half + a_sqrt_h * diff_term * np.random.standard_normal()
+            x_diff = min(max(x_diff, 0.0), 1.0)
+
+            X[i + 1, j] = mu + (x_diff - mu) * exp_half
+
+    return X, t

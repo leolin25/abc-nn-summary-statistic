@@ -20,7 +20,7 @@ This file is for experimenting the ABC-SMC algorithm with canonical summary stat
 OBS_DATA_PATH = Path(__file__).resolve().parent / 'obs_data_wr.npy'
 
 # generate obs data
-#obs = wr_ss(h=0.01, T=100.0, mu=0.3, a=-0.2, theta=0.3, x0=6.0, n_paths=1)[0].flatten()
+#obs = wr_ss(h=1e-5, T=100.0, mu=0.3, a=-0.2, theta=0.3, x0=0.0, n_paths=1)[0].flatten()
 #np.save(OBS_DATA_PATH, obs)
 
 # load saved obs data
@@ -30,7 +30,7 @@ def simulate_wr(particle):
     mu, a = particle
     trajectory = wr_ss(
         h=0.01,
-        T=10.0,
+        T=100.0,
         mu=mu,
         a=a,
         theta=0.3,
@@ -112,7 +112,7 @@ particles_df = pd.DataFrame({
     "round": np.repeat(np.arange(1, n_rounds + 1), n_part),
     "particle_idx": np.tile(np.arange(n_part), n_rounds),
     "mu": abc_particles[:, :, 0].ravel(),
-    "b": abc_particles[:, :, 1].ravel(),
+    "a": abc_particles[:, :, 1].ravel(),
     "weight": abc_weights.ravel(),
 })
 particles_df.to_csv("canonical_exact_particles_weights.csv", index=False)

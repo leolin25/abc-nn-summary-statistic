@@ -1,5 +1,6 @@
 import numpy as np
 import matplotlib.pyplot as plt
+import numba as nb
 
 def ou_eu(h: float, T: float, mu: float, sigma: float, tau: float, x0: float, n_paths: int = 1) -> tuple[np.ndarray, np.ndarray]:
     """
@@ -32,6 +33,7 @@ def ou_eu(h: float, T: float, mu: float, sigma: float, tau: float, x0: float, n_
 
     return X, t
 
+@nb.njit
 def wr_ss(h: float, T: float, mu: float, a: float, theta: float, x0: float, n_paths: int = 1):
     """
     Simulate the Wright-Fisher process using Strang splitting method
