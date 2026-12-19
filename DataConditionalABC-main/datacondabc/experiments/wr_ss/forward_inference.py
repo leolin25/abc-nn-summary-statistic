@@ -25,7 +25,8 @@ import pandas as pd
 import time
 
 def simulate_wr(particle):
-    mu, a = particle
+    mu, abs_a = particle
+    a = -abs_a # flip a back to negative
     trajectory = wr_ss(
         h=0.01,
         T=100.0,
@@ -38,7 +39,7 @@ def simulate_wr(particle):
     return trajectory.flatten() # exclude initial condition at t=0
 
 # prior
-prior_bounds = np.array([[0.01, 1], [-1, -0.01]])
+prior_bounds = np.array([[0.01, 1], [0.01, 1]]) # sample a as positive then flip
 
 # load saved obs data
 script_dir = Path(__file__).resolve().parent
@@ -94,6 +95,8 @@ n_valid = min(
 abc_particles = abc_particles[:n_valid]
 abc_weights = abc_weights[:n_valid]
 obs_summaries_np = obs_summaries_np[:n_valid]
+
+abc_particles[:, :, 1] = -abc_particles[:, :, 1] # flip a back to negative for output
 
 # Export per-round metrics
 metrics_data = {
