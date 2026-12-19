@@ -587,27 +587,46 @@ def smoother(
 @nb.njit
 def wr_ss(h: float, T: float, mu: float, a: float, theta: float, x0: float, n_paths: int = 1):
     """
-    Simulate the Wright-Fisher process using Strang splitting method
+    Simulate the Wright-Fisher process using the Strang splitting scheme
     """
     n_steps = int(T / h)
     t = np.linspace(0.0, T, n_steps + 1)
 
-    # Initialize a 2D array: rows being time steps and columns being trajectories
+    # Initialize a 2D array: rows = time steps, columns = trajectories
     X = np.zeros((n_steps + 1, n_paths))
     X[0, :] = x0
 
-    # Precompute step constants
-    exp_half = np.exp(-0.5 * theta * h)
-    a_sqrt_h = a * np.sqrt(h)
+    # Modified drift parameters from Stratonovich correction
+    theta_tilde = theta * (1.0 + a)
+    diff_coeff = 0.5 * np.sqrt(-2.0 * a * theta * h)
+
+    if abs(theta_tilde) > 1e-12:
+        mu_tilde = (2.0 * mu + a) / (2.0 * (1.0 + a))
+        exp_half = np.exp(-0.5 * theta_tilde * h)
+    else:
+        mu_tilde = 0.0
+        exp_half = 1.0
+        drift_half = 0.5 * theta * (mu - 0.5) * h
 
     for i in range(n_steps):
         for j in range(n_paths):
-            x_half = mu + (X[i, j] - mu) * exp_half
+            if abs(theta_tilde) > 1e-12:
+                x_half = mu_tilde + (X[i, j] - mu_tilde) * exp_half
+            else:
+                x_half = X[i, j] + drift_half
 
-            diff_term = np.sqrt(max(x_half * (1.0 - x_half), 0.0))
-            x_diff = x_half + a_sqrt_h * diff_term * np.random.standard_normal()
-            x_diff = min(max(x_diff, 0.0), 1.0)
+            x_half_clamped = min(max(x_half, 0.0), 1.0)
 
-            X[i + 1, j] = mu + (x_diff - mu) * exp_half
+            angle = diff_coeff * np.random.standard_normal() + np.arcsin(
+                np.sqrt(x_half_clamped)
+            )
+            x_diff = np.sin(angle) ** 2
+
+            if abs(theta_tilde) > 1e-12:
+                x_next = mu_tilde + (x_diff - mu_tilde) * exp_half
+            else:
+                x_next = x_diff + drift_half
+
+            X[i + 1, j] = min(max(x_next, 0.0), 1.0)
 
     return X, t
