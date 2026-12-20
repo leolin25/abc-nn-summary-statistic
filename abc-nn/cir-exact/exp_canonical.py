@@ -24,12 +24,12 @@ OBS_DATA_PATH = Path(__file__).resolve().parent / 'obs_data_cir.npy'
 #np.save(OBS_DATA_PATH, obs)
 
 # load saved obs data
-obs = np.load(OBS_DATA_PATH)[::1000] # subsample 1 in 1000
+obs = np.load(OBS_DATA_PATH)[::100] # subsample 1 in 1000
 
 def simulate_cir(particle):
     mu, b = particle
     trajectory = cir_exact(
-        h=0.01,
+        h=0.001,
         T=10.0,
         mu=mu,
         b=b,
