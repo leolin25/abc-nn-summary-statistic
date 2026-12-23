@@ -225,7 +225,7 @@ def plot(ci_data: dict, true_params: dict, budget_rows: list[float], save_path: 
         plt.savefig(save_path, dpi=300, bbox_inches="tight")
         print(f"Saved figure to: {save_path}")
 
-    fig.suptitle(r"CIR process ($\mu=0.3, a=-0.2$)")
+    fig.suptitle(r"Wright-Fisher process ($\mu=0.3, a=-0.2$)")
     plt.show()
 
 def print_ci_summary(results: dict, ci_data: dict, true_params: dict) -> None:
@@ -397,7 +397,7 @@ def plot_marginal_densities(results: dict, true_params: dict, mcmc_samples: pd.D
         fontsize=8.5,
     )
     fig.suptitle(
-        r"Marginal Posteriors Across Simulation Budgets ($\mu=6, b=0.2$)"
+        r"Marginal Posteriors Across Simulation Budgets ($\mu=0.3, a=-0.2$)"
     )
     plt.subplots_adjust(top=0.90, wspace=0.18, hspace=0.18)
 

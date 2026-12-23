@@ -12,7 +12,7 @@ if str(PKG_ROOT) not in sys.path:
 
 from datacondabc.samplers import mcmc
 
-results_dir = REPO_ROOT / "OU-results" / "01-12-26"
+results_dir = REPO_ROOT / "results" / "OU-results" / "01-12-26"
 obs = np.load(results_dir / "obs_data.npy")
 
 priors = [
