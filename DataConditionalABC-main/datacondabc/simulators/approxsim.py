@@ -630,3 +630,31 @@ def wr_ss(h: float, T: float, mu: float, a: float, theta: float, x0: float, n_pa
             X[i + 1, j] = min(max(x_next, 0.0), 1.0)
 
     return X, t
+
+@nb.njit
+def cir_eum(h: float, T: float, mu: float, b: float, theta: float, x0: float, n_paths: int = 1) -> tuple[np.ndarray, np.ndarray]:
+    """
+    Simulate CIR using Euler-Maruyama
+    """
+    n_steps = int(T / h)
+    t = np.linspace(0.0, T, n_steps + 1)
+
+    # Initialize a 2D array: rows being time steps and columns being trajectories
+    X = np.zeros((n_steps + 1, n_paths))
+    X[0, :] = x0  # initial condition for all paths
+
+    # Precompute step constants
+    theta_h = theta * h
+    b_sqrt_h = b * np.sqrt(h)
+
+    for i in range(n_steps):
+        for j in range(n_paths):
+            x_curr = max(X[i, j], 0.0)
+            x_next = (
+                x_curr
+                + theta_h * (mu - x_curr)
+                + b_sqrt_h * np.sqrt(x_curr) * np.random.standard_normal()
+            )
+            X[i + 1, j] = max(x_next, 0.0)
+
+    return X, t
