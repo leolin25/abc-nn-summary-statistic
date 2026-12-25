@@ -27,7 +27,7 @@ import time
 def simulate_cir(particle):
     mu, b = particle
     trajectory = cir_exact(
-        h=0.001,
+        h=0.01,
         T=10.0,
         mu=mu,
         b=b,
@@ -42,7 +42,7 @@ prior_bounds = np.array([[1, 10], [0.01, 1]])
 
 # load saved obs data
 script_dir = Path(__file__).resolve().parent
-obs_1d = np.load(script_dir / 'obs_data_cir.npy')[::100] # subsample 1 in 1000
+obs_1d = np.load(script_dir / 'obs_data_cir.npy')[::100] # subsample
 obs = obs_1d.reshape(1, 1, -1)
 
 # record time

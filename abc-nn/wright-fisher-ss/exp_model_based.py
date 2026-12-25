@@ -20,11 +20,11 @@ This file is for experimenting the ABC-SMC loop with model-based summary statist
 OBS_DATA_PATH = Path(__file__).resolve().parent / 'obs_data_wr.npy'
 
 # generate obs data
-#obs = wr_ss(h=1e-5, T=100.0, mu=0.3, a=-0.2, theta=0.3, x0=0.0, n_paths=1)[0].flatten()
+#obs = wr_ss(h=1e-4, T=100.0, mu=0.3, a=-0.2, theta=0.3, x0=0.0, n_paths=1)[0].flatten()
 #np.save(OBS_DATA_PATH, obs)
 
 # load saved obs data
-obs = np.load(OBS_DATA_PATH)[::1000] # subsample 1 in 1000
+obs = np.load(OBS_DATA_PATH)[::100] # subsample
 
 def simulate_wr(particle):
     mu, a = particle

@@ -43,7 +43,7 @@ prior_bounds = np.array([[0.01, 1], [0.01, 1]]) # sample a as positive then flip
 
 # load saved obs data
 script_dir = Path(__file__).resolve().parent
-obs_1d = np.load(script_dir / 'obs_data_wr.npy')[::1000] # subsample 1 in 1000
+obs_1d = np.load(script_dir / 'obs_data_wr.npy')[::100] # subsample
 obs = obs_1d.reshape(1, 1, -1)
 
 # record time

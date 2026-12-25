@@ -20,16 +20,16 @@ This file is for experimenting the ABC-SMC loop with model-based summary statist
 OBS_DATA_PATH = Path(__file__).resolve().parent / 'obs_data_cir.npy'
 
 # generate obs data
-#obs = cir_exact(h=1e-5, T=10.0, mu=6, b=0.2, theta=2, x0=0.0, n_paths=1)[0].flatten()
+#obs = cir_exact(h=1e-4, T=10.0, mu=6, b=0.2, theta=2, x0=0.0, n_paths=1)[0].flatten()
 #np.save(OBS_DATA_PATH, obs)
 
 # load saved obs data
-obs = np.load(OBS_DATA_PATH)[::100] # subsample 1 in 1000
+obs = np.load(OBS_DATA_PATH)[::100] # subsample 
 
 def simulate_cir(particle):
     mu, b = particle
     trajectory = cir_exact(
-        h=0.001,
+        h=0.01,
         T=10.0,
         mu=mu,
         b=b,
