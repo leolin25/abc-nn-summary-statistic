@@ -36,7 +36,7 @@ def simulate_wr(particle):
         x0=0.0,
         n_paths=1,
     )[0]
-    return trajectory.flatten() # exclude initial condition at t=0
+    return trajectory.flatten()
 
 # prior
 prior_bounds = np.array([[0.01, 1], [0.01, 1]]) # sample a as positive then flip
