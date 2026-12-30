@@ -23,7 +23,6 @@ def ou_exact(h: float, T: float, mu: float, sigma: float, tau: float, x0: float,
     n_steps = int(T / h)
     t = np.linspace(0, T, n_steps + 1)
 
-    # Initialize a 2D array: rows being time steps and columns being trajectories
     X = np.zeros((n_steps + 1, n_paths))
     X[0, :] = x0 # initial condition for all paths
 
@@ -61,7 +60,6 @@ def cir_exact(h: float, T: float, mu: float, b: float, theta: float, x0: float, 
     n_steps = int(T / h)
     t = np.linspace(0, T, n_steps + 1)
 
-    # Initialize a 2D array: rows being time steps and columns being trajectories
     X = np.zeros((n_steps + 1, n_paths))
     X[0, :] = x0  # initial condition for all paths
 

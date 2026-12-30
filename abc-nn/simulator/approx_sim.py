@@ -41,7 +41,6 @@ def wr_ss(h: float, T: float, mu: float, a: float, theta: float, x0: float, n_pa
     n_steps = int(T / h)
     t = np.linspace(0.0, T, n_steps + 1)
 
-    # Initialize a 2D array: rows = time steps, columns = trajectories
     X = np.zeros((n_steps + 1, n_paths))
     X[0, :] = x0
 
@@ -88,7 +87,6 @@ def cir_eum(h: float, T: float, mu: float, b: float, theta: float, x0: float, n_
     n_steps = int(T / h)
     t = np.linspace(0.0, T, n_steps + 1)
 
-    # Initialize a 2D array: rows being time steps and columns being trajectories
     X = np.zeros((n_steps + 1, n_paths))
     X[0, :] = x0  # initial condition for all paths
 
