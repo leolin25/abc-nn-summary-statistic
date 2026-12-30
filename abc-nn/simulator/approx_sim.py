@@ -44,7 +44,7 @@ def wr_ss(h: float, T: float, mu: float, a: float, theta: float, x0: float, n_pa
     X = np.zeros((n_steps + 1, n_paths))
     X[0, :] = x0
 
-    # Modified drift parameters from Stratonovich correction
+    # Modified drift parameters
     theta_tilde = theta * (1.0 + a)
     diff_coeff = 0.5 * np.sqrt(-2.0 * a * theta * h)
 
@@ -102,6 +102,34 @@ def cir_eum(h: float, T: float, mu: float, b: float, theta: float, x0: float, n_
                 + theta_h * (mu - x_curr)
                 + b_sqrt_h * np.sqrt(x_curr) * np.random.standard_normal()
             )
+            X[i + 1, j] = max(x_next, 0.0)
+
+    return X, t
+
+@nb.njit
+def cir_ss(h: float, T: float, mu: float, b: float, theta: float, x0: float, n_paths: int = 1) -> tuple[np.ndarray, np.ndarray]:
+    """
+    Simulate the CIR process using Strang splitting scheme
+    """
+    n_steps = int(T / h)
+    t = np.linspace(0.0, T, n_steps + 1)
+
+    X = np.zeros((n_steps + 1, n_paths))
+    X[0, :] = x0
+
+    # Modified drift and diffusion parameters
+    mu_tilde = mu - 0.5 * b
+    exp_half = np.exp(-0.5 * theta * h)
+    diff_coeff = 0.5 * np.sqrt(2.0 * theta * b * h)
+
+    for i in range(n_steps):
+        for j in range(n_paths):
+            x_half = mu_tilde + (X[i, j] - mu_tilde) * exp_half
+
+            sqrt_x = np.sqrt(max(x_half, 0.0))
+            x_diff = (sqrt_x + diff_coeff * np.random.standard_normal()) ** 2
+
+            x_next = mu_tilde + (x_diff - mu_tilde) * exp_half
             X[i + 1, j] = max(x_next, 0.0)
 
     return X, t

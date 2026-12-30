@@ -10,7 +10,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from simulator import abcsmc_forward
-from simulator.approx_sim import cir_eum
+from simulator.approx_sim import cir_ss
 from simulator.sum_statistics import ModelSummary
 
 """
@@ -20,7 +20,7 @@ This file is for experimenting the ABC-SMC loop with model-based summary statist
 OBS_DATA_PATH = Path(__file__).resolve().parent / 'obs_data_cir_ss.npy'
 
 # generate obs data
-#obs = cir_eum(h=1e-4, T=10.0, mu=6, b=0.2, theta=2, x0=0.0, n_paths=1)[0].flatten()
+#obs = cir_ss(h=1e-4, T=10.0, mu=6, b=0.2, theta=2, x0=6.0, n_paths=1)[0].flatten()
 #np.save(OBS_DATA_PATH, obs)
 
 # load saved obs data
@@ -28,7 +28,7 @@ obs = np.load(OBS_DATA_PATH)[::100] # subsample
 
 def simulate_cir(particle):
     mu, b = particle
-    trajectory = cir_eum(
+    trajectory = cir_ss(
         h=0.01,
         T=10.0,
         mu=mu,
